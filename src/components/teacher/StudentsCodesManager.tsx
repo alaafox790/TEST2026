@@ -39,6 +39,8 @@ export function StudentsCodesManager({ platformName }: { platformName: string })
   const [genMode, setGenMode] = useState<'class' | 'single'>('class');
   const [genClassId, setGenClassId] = useState<number>(0);
   const [genStudentId, setGenStudentId] = useState<number>(0);
+  const [generatingCodes, setGeneratingCodes] = useState(false);
+  const [genFeedback, setGenFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Search & Filter codes
   const [search, setSearch] = useState('');
@@ -58,9 +60,18 @@ export function StudentsCodesManager({ platformName }: { platformName: string })
       setExams(exRes.exams);
       setCodes(coRes.codes);
 
-      setNewStudentClassId((prev) => (clRes.classes.some((c) => c.id === prev) ? prev : clRes.classes[0]?.id ?? 0));
-      setGenClassId((prev) => (clRes.classes.some((c) => c.id === prev) ? prev : clRes.classes[0]?.id ?? 0));
-      setGenExamId((prev) => (exRes.exams.some((e) => e.id === prev) ? prev : exRes.exams[0]?.id ?? 0));
+      const nextExamId = exRes.exams.some((e) => e.id === genExamId) ? genExamId : exRes.exams[0]?.id ?? 0;
+      const selectedExam = exRes.exams.find((e) => e.id === nextExamId);
+      const classWithStudents = clRes.classes.find((c) => (c.student_count ?? 0) > 0)?.id;
+      const fallbackClassId =
+        (selectedExam && clRes.classes.some((c) => c.id === selectedExam.class_id) ? selectedExam.class_id : 0) ||
+        classWithStudents ||
+        clRes.classes[0]?.id ||
+        0;
+
+      setNewStudentClassId((prev) => (clRes.classes.some((c) => c.id === prev) ? prev : fallbackClassId));
+      setGenClassId((prev) => (clRes.classes.some((c) => c.id === prev) ? prev : fallbackClassId));
+      setGenExamId(nextExamId);
       setGenStudentId((prev) => (stRes.students.some((s) => s.id === prev) ? prev : stRes.students[0]?.id ?? 0));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تحميل البيانات.');
@@ -176,10 +187,20 @@ export function StudentsCodesManager({ platformName }: { platformName: string })
     e.preventDefault();
     setError(null);
     setMessage(null);
-    if (!genExamId || (genMode === 'class' && !genClassId) || (genMode === 'single' && !genStudentId)) {
-      setError('يرجى اختيار الاختبار والفصل أو الطالب أولاً.');
+    setGenFeedback(null);
+    if (!genExamId) {
+      const msg = 'يرجى إنشاء اختبار واختياره أولاً قبل توليد الأكواد.';
+      setError(msg);
+      setGenFeedback({ type: 'error', text: msg });
       return;
     }
+    if ((genMode === 'class' && !genClassId) || (genMode === 'single' && !genStudentId)) {
+      const msg = 'يرجى اختيار الفصل أو الطالب أولاً.';
+      setError(msg);
+      setGenFeedback({ type: 'error', text: msg });
+      return;
+    }
+    setGeneratingCodes(true);
     try {
       const payload =
         genMode === 'class'
@@ -190,14 +211,19 @@ export function StudentsCodesManager({ platformName }: { platformName: string })
         authMode: 'teacher',
         body: JSON.stringify(payload),
       });
-      setMessage(
+      const text =
         res.createdCount > 0
           ? `تم توليد ${res.createdCount} كود دخول جديد بنجاح.`
-          : 'الطلاب المحددون لديهم أكواد بالفعل لهذا الاختبار.'
-      );
+          : 'الطلاب المحددون لديهم أكواد بالفعل لهذا الاختبار.';
+      setMessage(text);
+      setGenFeedback({ type: 'success', text });
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر توليد الأكواد.');
+      const text = err instanceof Error ? err.message : 'تعذر توليد الأكواد.';
+      setError(text);
+      setGenFeedback({ type: 'error', text });
+    } finally {
+      setGeneratingCodes(false);
     }
   };
 
@@ -418,22 +444,39 @@ export function StudentsCodesManager({ platformName }: { platformName: string })
             <KeyRound className="w-4 h-4 text-[#0F6B4E]" />
             <span>توليد أكواد الدخول</span>
           </h3>
-          <select
-            value={genExamId}
-            onChange={(e) => setGenExamId(Number(e.target.value))}
-            className="w-full px-3 py-2 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-xs"
-          >
-            {exams.map((ex) => (
-              <option key={ex.id} value={ex.id}>
-                {ex.title}
-              </option>
-            ))}
-          </select>
+          {exams.length === 0 ? (
+            <div className="p-3 rounded-lg bg-[#F3EFE6] text-xs text-[#52605A] leading-relaxed">
+              لا توجد اختبارات حاليًا. أنشئ اختبارًا من تبويب «الاختبارات والأسئلة» أولاً لتوليد الأكواد.
+            </div>
+          ) : (
+            <select
+              value={genExamId}
+              onChange={(e) => {
+                const nextId = Number(e.target.value);
+                setGenExamId(nextId);
+                setGenFeedback(null);
+                const chosenExam = exams.find((ex) => ex.id === nextId);
+                if (chosenExam && classes.some((c) => c.id === chosenExam.class_id)) {
+                  setGenClassId(chosenExam.class_id);
+                }
+              }}
+              className="w-full px-3 py-2 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-xs"
+            >
+              {exams.map((ex) => (
+                <option key={ex.id} value={ex.id}>
+                  {ex.title}
+                </option>
+              ))}
+            </select>
+          )}
 
           <div className="flex items-center gap-1 p-1 bg-[#F3EFE6] rounded-lg">
             <button
               type="button"
-              onClick={() => setGenMode('class')}
+              onClick={() => {
+                setGenMode('class');
+                setGenFeedback(null);
+              }}
               className={`flex-1 py-1.5 text-xs font-semibold rounded-md transition-colors ${
                 genMode === 'class' ? 'bg-white text-[#18221E] shadow-sm' : 'text-[#52605A]'
               }`}
@@ -442,7 +485,10 @@ export function StudentsCodesManager({ platformName }: { platformName: string })
             </button>
             <button
               type="button"
-              onClick={() => setGenMode('single')}
+              onClick={() => {
+                setGenMode('single');
+                setGenFeedback(null);
+              }}
               className={`flex-1 py-1.5 text-xs font-semibold rounded-md transition-colors ${
                 genMode === 'single' ? 'bg-white text-[#18221E] shadow-sm' : 'text-[#52605A]'
               }`}
@@ -454,35 +500,61 @@ export function StudentsCodesManager({ platformName }: { platformName: string })
           {genMode === 'class' ? (
             <select
               value={genClassId}
-              onChange={(e) => setGenClassId(Number(e.target.value))}
+              onChange={(e) => {
+                setGenClassId(Number(e.target.value));
+                setGenFeedback(null);
+              }}
               className="w-full px-3 py-2 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-xs"
             >
-              {classes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.student_count ?? 0} طالب)
-                </option>
-              ))}
+              {classes.length === 0 ? (
+                <option value={0}>لا توجد فصول دراسية بعد</option>
+              ) : (
+                classes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.student_count ?? 0} طالب)
+                  </option>
+                ))
+              )}
             </select>
           ) : (
             <select
               value={genStudentId}
-              onChange={(e) => setGenStudentId(Number(e.target.value))}
+              onChange={(e) => {
+                setGenStudentId(Number(e.target.value));
+                setGenFeedback(null);
+              }}
               className="w-full px-3 py-2 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-xs"
             >
-              {students.map((st) => (
-                <option key={st.id} value={st.id}>
-                  {st.full_name} — {st.class_name}
-                </option>
-              ))}
+              {students.length === 0 ? (
+                <option value={0}>لا يوجد طلاب مسجلون بعد</option>
+              ) : (
+                students.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.full_name} — {st.class_name}
+                  </option>
+                ))
+              )}
             </select>
+          )}
+
+          {genFeedback && (
+            <div
+              className={`p-2.5 rounded-lg border text-xs font-medium ${
+                genFeedback.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-[#0F6B4E]'
+                  : 'bg-red-50 border-red-200 text-red-700'
+              }`}
+            >
+              {genFeedback.text}
+            </div>
           )}
 
           <button
             type="submit"
-            disabled={!genExamId}
+            disabled={generatingCodes}
             className="w-full py-2 rounded-lg bg-[#0F6B4E] hover:bg-[#0B553E] text-white text-xs font-semibold disabled:opacity-50"
           >
-            توليد الأكواد الآن
+            {generatingCodes ? 'جارٍ توليد الأكواد...' : 'توليد الأكواد الآن'}
           </button>
         </form>
       </div>
