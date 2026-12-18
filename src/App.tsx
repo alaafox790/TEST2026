@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, Camera, KeyRound, Lock, PenTool } from 'lucide-react';
+import { BookOpen, Camera, KeyRound, Lock, MessageCircle, PenTool } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { StudentPortal, type StudentIdentity } from './components/student/StudentPortal.tsx';
 import { TeacherAuth } from './components/teacher/TeacherAuth.tsx';
@@ -207,6 +207,18 @@ export default function App() {
                         </div>
                       )}
                     </form>
+
+                    <div className="pt-3 border-t border-[#E5E0D5]">
+                      <a
+                        href={`https://wa.me/201030302005?text=${encodeURIComponent('السلام عليكم، أرجو تزويدي بكود دخول الاختبار.')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full px-4 py-2.5 rounded-xl border border-[#0F6B4E]/30 bg-[#FAF8F4] hover:bg-[#0F6B4E]/10 text-[#0F6B4E] text-sm font-bold transition-colors flex items-center justify-center gap-2"
+                      >
+                        <MessageCircle className="w-4 h-4 shrink-0" />
+                        <span>اطلب الكود من المعلم</span>
+                      </a>
+                    </div>
                   </div>
                 </div>
 
