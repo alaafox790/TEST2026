@@ -6,10 +6,10 @@ import { db, UPLOADS_DIR } from './db.ts';
 
 let cachedDbSecret: string | null = null;
 
-function getSessionSecret(): string {
+function getSessionSecret(): string | Buffer {
   const envSecret = process.env.TEACHER_SESSION_SECRET?.trim();
-  if (envSecret && envSecret.length >= 16) {
-    return envSecret;
+  if (envSecret && envSecret.length > 0) {
+    return crypto.createHash('sha256').update(envSecret).digest();
   }
   if (cachedDbSecret) {
     return cachedDbSecret;

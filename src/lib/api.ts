@@ -1,11 +1,6 @@
 // In-memory session tokens (never persisted in localStorage/sessionStorage for security)
 let teacherToken: string | null = null;
 let studentToken: string | null = null;
-let onTeacherAuthExpired: (() => void) | null = null;
-
-export function setOnTeacherAuthExpired(cb: (() => void) | null) {
-  onTeacherAuthExpired = cb;
-}
 
 export function setTeacherToken(token: string | null) {
   teacherToken = token;
@@ -42,10 +37,6 @@ export async function apiRequest<T>(
   const res = await fetch(url, { ...rest, headers, body });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (authMode === 'teacher' && (res.status === 401 || res.status === 403)) {
-      teacherToken = null;
-      onTeacherAuthExpired?.();
-    }
     throw new Error((data as { error?: string }).error || 'حدث خطأ غير متوقع في الخادم.');
   }
   return data as T;
