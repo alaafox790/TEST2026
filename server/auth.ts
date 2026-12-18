@@ -2,22 +2,26 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Request, Response, NextFunction } from 'express';
-import { DATA_DIR, db, UPLOADS_DIR } from './db.ts';
+import { db, UPLOADS_DIR } from './db.ts';
 
 function resolveSessionSecret(): string {
   const envSecret = process.env.TEACHER_SESSION_SECRET?.trim();
   if (envSecret && envSecret.length >= 16) {
     return envSecret;
   }
-  const secretPath = path.join(DATA_DIR, '.session-secret');
   try {
-    if (fs.existsSync(secretPath)) {
-      const existing = fs.readFileSync(secretPath, 'utf8').trim();
-      if (existing.length >= 32) return existing;
+    const row = db.prepare("SELECT value FROM app_config WHERE key = 'session_secret'").get() as
+      | { value: string }
+      | undefined;
+    if (row && row.value.length >= 32) {
+      return row.value;
     }
     const generated = crypto.randomBytes(32).toString('hex');
-    fs.writeFileSync(secretPath, generated, { mode: 0o600 });
-    return generated;
+    db.prepare("INSERT OR IGNORE INTO app_config (key, value) VALUES ('session_secret', ?)").run(generated);
+    const saved = db.prepare("SELECT value FROM app_config WHERE key = 'session_secret'").get() as
+      | { value: string }
+      | undefined;
+    return saved?.value || generated;
   } catch {
     return crypto.randomBytes(32).toString('hex');
   }

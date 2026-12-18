@@ -91,12 +91,16 @@ function registerUploadedFile(
 }
 
 function generateUniqueCode(): string {
-  for (let i = 0; i < 100; i++) {
+  const checkStmt = db.prepare('SELECT id FROM access_codes WHERE code = ?');
+  for (let i = 0; i < 300; i++) {
     const candidate = String(crypto.randomInt(10000, 100000));
-    const exists = db.prepare('SELECT id FROM access_codes WHERE code = ?').get(candidate);
-    if (!exists) return candidate;
+    if (!checkStmt.get(candidate)) return candidate;
   }
-  return String(Math.floor(10000 + (Date.now() % 90000)));
+  for (let num = 10000; num <= 99999; num++) {
+    const candidate = String(num);
+    if (!checkStmt.get(candidate)) return candidate;
+  }
+  throw new Error('استنفدت جميع الأكواد المتاحة.');
 }
 
 // ============================================================================
@@ -522,9 +526,14 @@ app.post('/api/teacher/codes/generate', requireTeacher, (req, res) => {
   try {
     const examId = Number(req.body?.examId);
     const studentIds: number[] = Array.isArray(req.body?.studentIds)
-      ? req.body.studentIds.map(Number).filter(Boolean)
+      ? req.body.studentIds.map(Number).filter((n: number) => Number.isInteger(n) && n > 0)
       : [];
     const classId = Number(req.body?.classId || 0);
+
+    if (!Number.isInteger(examId) || examId <= 0) {
+      res.status(400).json({ error: 'يرجى اختيار الاختبار أولاً.' });
+      return;
+    }
 
     const exam = db.prepare('SELECT id, title, subject FROM exams WHERE id = ?').get(examId) as
       | { id: number; title: string; subject: string }
@@ -536,7 +545,16 @@ app.post('/api/teacher/codes/generate', requireTeacher, (req, res) => {
 
     let targets: { id: number }[] = [];
     if (studentIds.length > 0) {
-      targets = studentIds.map((id) => ({ id }));
+      const checkStudent = db.prepare('SELECT id FROM students WHERE id = ?');
+      const seen = new Set<number>();
+      for (const sid of studentIds) {
+        if (seen.has(sid)) continue;
+        const found = checkStudent.get(sid) as { id: number } | undefined;
+        if (found) {
+          seen.add(sid);
+          targets.push({ id: found.id });
+        }
+      }
     } else if (classId > 0) {
       targets = db.prepare('SELECT id FROM students WHERE class_id = ?').all(classId) as { id: number }[];
     }
@@ -547,20 +565,33 @@ app.post('/api/teacher/codes/generate', requireTeacher, (req, res) => {
     }
 
     const checkExisting = db.prepare('SELECT id FROM access_codes WHERE student_id = ? AND exam_id = ?');
+    const checkSubmission = db.prepare('SELECT id FROM submissions WHERE access_code_id = ?');
     const insertCode = db.prepare('INSERT INTO access_codes (code, student_id, exam_id, is_active) VALUES (?, ?, ?, 1)');
     const insertSubmission = db.prepare(
       `INSERT INTO submissions (access_code_id, exam_id, student_id, status) VALUES (?, ?, ?, 'not_started')`
     );
 
     let createdCount = 0;
-    for (const t of targets) {
-      const exists = checkExisting.get(t.id, examId);
-      if (exists) continue;
-      const code = generateUniqueCode();
-      const codeRes = insertCode.run(code, t.id, examId);
-      const accessCodeId = Number(codeRes.lastInsertRowid);
-      insertSubmission.run(accessCodeId, examId, t.id);
-      createdCount++;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const t of targets) {
+        const existing = checkExisting.get(t.id, examId) as { id: number } | undefined;
+        if (existing) {
+          if (!checkSubmission.get(existing.id)) {
+            insertSubmission.run(existing.id, examId, t.id);
+          }
+          continue;
+        }
+        const code = generateUniqueCode();
+        const codeRes = insertCode.run(code, t.id, examId);
+        const accessCodeId = Number(codeRes.lastInsertRowid);
+        insertSubmission.run(accessCodeId, examId, t.id);
+        createdCount++;
+      }
+      db.exec('COMMIT');
+    } catch (txErr) {
+      db.exec('ROLLBACK');
+      throw txErr;
     }
 
     logActivity('teacher', 'teacher', 'توليد أكواد دخول', `تم إنشاء ${createdCount} كود لاختبار: ${exam.title}`);

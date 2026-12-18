@@ -58,10 +58,10 @@ export function StudentsCodesManager({ platformName }: { platformName: string })
       setExams(exRes.exams);
       setCodes(coRes.codes);
 
-      if (!newStudentClassId && clRes.classes[0]) setNewStudentClassId(clRes.classes[0].id);
-      if (!genClassId && clRes.classes[0]) setGenClassId(clRes.classes[0].id);
-      if (!genExamId && exRes.exams[0]) setGenExamId(exRes.exams[0].id);
-      if (!genStudentId && stRes.students[0]) setGenStudentId(stRes.students[0].id);
+      setNewStudentClassId((prev) => (clRes.classes.some((c) => c.id === prev) ? prev : clRes.classes[0]?.id ?? 0));
+      setGenClassId((prev) => (clRes.classes.some((c) => c.id === prev) ? prev : clRes.classes[0]?.id ?? 0));
+      setGenExamId((prev) => (exRes.exams.some((e) => e.id === prev) ? prev : exRes.exams[0]?.id ?? 0));
+      setGenStudentId((prev) => (stRes.students.some((s) => s.id === prev) ? prev : stRes.students[0]?.id ?? 0));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تحميل البيانات.');
     } finally {
@@ -176,6 +176,10 @@ export function StudentsCodesManager({ platformName }: { platformName: string })
     e.preventDefault();
     setError(null);
     setMessage(null);
+    if (!genExamId || (genMode === 'class' && !genClassId) || (genMode === 'single' && !genStudentId)) {
+      setError('يرجى اختيار الاختبار والفصل أو الطالب أولاً.');
+      return;
+    }
     try {
       const payload =
         genMode === 'class'
@@ -213,13 +217,35 @@ export function StudentsCodesManager({ platformName }: { platformName: string })
   };
 
   const handleToggleCode = async (id: number) => {
-    await apiRequest(`/api/teacher/codes/${id}/toggle`, { method: 'PATCH', authMode: 'teacher' });
-    await loadAll();
+    setError(null);
+    try {
+      await apiRequest(`/api/teacher/codes/${id}/toggle`, { method: 'PATCH', authMode: 'teacher' });
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر تحديث حالة الكود.');
+    }
   };
 
   const handleDeleteCode = async (id: number) => {
-    await apiRequest(`/api/teacher/codes/${id}`, { method: 'DELETE', authMode: 'teacher' });
-    await loadAll();
+    setError(null);
+    try {
+      await apiRequest(`/api/teacher/codes/${id}`, { method: 'DELETE', authMode: 'teacher' });
+      setMessage('تم حذف الكود بنجاح.');
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر حذف الكود.');
+    }
+  };
+
+  const handleDeleteStudent = async (id: number) => {
+    setError(null);
+    try {
+      await apiRequest(`/api/teacher/students/${id}`, { method: 'DELETE', authMode: 'teacher' });
+      setMessage('تم حذف الطالب بنجاح.');
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر حذف الطالب.');
+    }
   };
 
   return (
@@ -576,10 +602,7 @@ export function StudentsCodesManager({ platformName }: { platformName: string })
                   <td className="py-2.5 px-4">
                     <button
                       type="button"
-                      onClick={async () => {
-                        await apiRequest(`/api/teacher/students/${st.id}`, { method: 'DELETE', authMode: 'teacher' });
-                        await loadAll();
-                      }}
+                      onClick={() => void handleDeleteStudent(st.id)}
                       className="p-1 text-[#52605A] hover:text-red-600"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
