@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, Camera, CheckCircle2, KeyRound, Lock, PenTool } from 'lucide-react';
+import { BookOpen, Camera, KeyRound, Lock, PenTool } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { StudentPortal, type StudentIdentity } from './components/student/StudentPortal.tsx';
 import { TeacherAuth } from './components/teacher/TeacherAuth.tsx';
@@ -138,9 +138,6 @@ export default function App() {
               <a href="#how-it-works" className="hover:text-[#18221E] transition-colors whitespace-nowrap shrink-0">
                 آلية العمل
               </a>
-              <a href="#features" className="hover:text-[#18221E] transition-colors whitespace-nowrap shrink-0">
-                المميزات
-              </a>
             </nav>
 
             <div className="shrink-0">
@@ -213,14 +210,21 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Editorial Desk Image */}
+                {/* Partner & School Logos */}
                 <div className="lg:col-span-6">
-                  <div className="h-full min-h-[340px] rounded-2xl overflow-hidden border border-[#E5E0D5] bg-[#F3EFE6]">
+                  <div className="h-full min-h-[340px] rounded-2xl overflow-hidden border border-[#E5E0D5] bg-white p-8 flex flex-col items-center justify-center gap-8">
                     <img
-                      src="/src/assets/images/hero_academic_desk_1797576857221.jpg"
-                      alt="مكتب دراسي بأوراق اختبار وقلم حبر زمردي"
+                      src="/assets/aistudio/00_a2dc1f39.jpg"
+                      alt="شعار مدارس WE للتكنولوجيا التطبيقية"
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
+                      className="w-full max-w-[360px] max-h-36 object-contain"
+                    />
+                    <div className="w-2/3 h-px bg-[#E5E0D5]" />
+                    <img
+                      src="/assets/aistudio/000_9e590d4b.jpg"
+                      alt="شعار وزارة الاتصالات وتكنولوجيا المعلومات و Galaxy For Development"
+                      referrerPolicy="no-referrer"
+                      className="w-full max-w-[440px] max-h-28 object-contain"
                     />
                   </div>
                 </div>
@@ -269,39 +273,6 @@ export default function App() {
                     <h3 className="font-bold text-sm text-[#18221E]">04. التصحيح وإرسال النتيجة</h3>
                     <p className="text-xs text-[#52605A] leading-relaxed">
                       يصحح المعلم على الصورة مباشرة بالقلم والملاحظات والدرجات، ويصل الطالب ملف PDF المصحح.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Key Guarantees */}
-            <section id="features" className="border-t border-[#E5E0D5]">
-              <div className="max-w-[1200px] mx-auto px-6 py-12 grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="flex items-start gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-[#0F6B4E] shrink-0 mt-0.5" />
-                  <div>
-                    <h3 className="text-sm font-bold text-[#18221E]">خصوصية كاملة لأوراق الطلاب</h3>
-                    <p className="text-xs text-[#52605A] mt-1 leading-relaxed">
-                      كل كود دخول مقيد بصاحبه فقط، والملفات والصور محمية ولا تُتاح لأي طالب آخر.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-[#0F6B4E] shrink-0 mt-0.5" />
-                  <div>
-                    <h3 className="text-sm font-bold text-[#18221E]">دعم الصور وPDF وExcel</h3>
-                    <p className="text-xs text-[#52605A] mt-1 leading-relaxed">
-                      استيراد وتصدير قوائم الطلاب والأكواد عبر Excel، وتصدير الإجابة المصححة بصيغة PDF.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-[#0F6B4E] shrink-0 mt-0.5" />
-                  <div>
-                    <h3 className="text-sm font-bold text-[#18221E]">ملائمة للجوال والتابلت والكمبيوتر</h3>
-                    <p className="text-xs text-[#52605A] mt-1 leading-relaxed">
-                      التقاط مباشر بالكاميرا من الجوال مع ضغط ذكي للصور لضمان سرعة الرفع والتصفح.
                     </p>
                   </div>
                 </div>
