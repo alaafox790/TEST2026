@@ -437,19 +437,46 @@ app.get('/api/teacher/students', requireTeacher, (_req, res) => {
   res.json({ students });
 });
 
+function resolveOrCreateClassId(
+  rawClassId: unknown,
+  rawClassName?: unknown,
+  rawGradeLevel?: unknown
+): number | null {
+  const classId = Number(rawClassId || 0);
+  if (Number.isInteger(classId) && classId > 0) {
+    const existingById = db.prepare('SELECT id FROM classes WHERE id = ?').get(classId) as { id: number } | undefined;
+    if (existingById) return existingById.id;
+  }
+  const className = String(rawClassName ?? '').trim();
+  if (className) {
+    const existingByName = db.prepare('SELECT id FROM classes WHERE name = ?').get(className) as
+      | { id: number }
+      | undefined;
+    if (existingByName) return existingByName.id;
+    const gradeLevel = String(rawGradeLevel ?? '').trim() || 'عام';
+    const info = db.prepare('INSERT INTO classes (name, grade_level) VALUES (?, ?)').run(className, gradeLevel);
+    return Number(info.lastInsertRowid);
+  }
+  return null;
+}
+
 app.post('/api/teacher/students', requireTeacher, (req, res) => {
   try {
     const fullName = String(req.body?.fullName ?? '').trim();
-    const classId = Number(req.body?.classId);
     const studentNumber = String(req.body?.studentNumber ?? '').trim();
-    if (!fullName || !classId) {
-      res.status(400).json({ error: 'يرجى إدخال اسم الطالب واختيار الفصل.' });
+    if (!fullName) {
+      res.status(400).json({ error: 'يرجى إدخال اسم الطالب.' });
+      return;
+    }
+    const resolvedClassId = resolveOrCreateClassId(req.body?.classId, req.body?.className, req.body?.gradeLevel);
+    if (!resolvedClassId) {
+      res.status(400).json({ error: 'يرجى إضافة أو اختيار فصل دراسي صالح أولاً.' });
       return;
     }
     const info = db
       .prepare('INSERT INTO students (full_name, class_id, student_number) VALUES (?, ?, ?)')
-      .run(fullName, classId, studentNumber);
-    res.json({ id: Number(info.lastInsertRowid), fullName, classId, studentNumber });
+      .run(fullName, resolvedClassId, studentNumber);
+    res.json({ id: Number(info.lastInsertRowid), fullName, classId: resolvedClassId, studentNumber });
   } catch (err) {
     console.error('Create student error:', err);
     res.status(500).json({ error: 'تعذر إضافة الطالب.' });
@@ -678,7 +705,7 @@ app.post('/api/teacher/exams', requireTeacher, (req, res) => {
     const title = String(req.body?.title ?? '').trim();
     const subject = String(req.body?.subject ?? '').trim();
     const gradeLevel = String(req.body?.gradeLevel ?? '').trim();
-    const classId = Number(req.body?.classId);
+    const resolvedClassId = resolveOrCreateClassId(req.body?.classId, req.body?.className, gradeLevel);
     const startAt = String(req.body?.startAt ?? '').trim();
     const endAt = String(req.body?.endAt ?? '').trim();
     const durationMinutes = Math.max(5, Number(req.body?.durationMinutes || 60));
@@ -686,8 +713,8 @@ app.post('/api/teacher/exams', requireTeacher, (req, res) => {
     const instructions = String(req.body?.instructions ?? '').trim();
     const status = req.body?.status === 'published' ? 'published' : 'draft';
 
-    if (!title || !subject || !classId || !startAt || !endAt) {
-      res.status(400).json({ error: 'يرجى استكمال كافة حقول الاختبار الأساسية.' });
+    if (!title || !subject || !resolvedClassId || !startAt || !endAt) {
+      res.status(400).json({ error: 'يرجى استكمال كافة حقول الاختبار الأساسية واختيار الفصل.' });
       return;
     }
 
@@ -696,7 +723,7 @@ app.post('/api/teacher/exams', requireTeacher, (req, res) => {
         `INSERT INTO exams (title, subject, grade_level, class_id, start_at, end_at, duration_minutes, total_score, instructions, status)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(title, subject, gradeLevel || 'عام', classId, startAt, endAt, durationMinutes, totalScore, instructions, status);
+      .run(title, subject, gradeLevel || 'عام', resolvedClassId, startAt, endAt, durationMinutes, totalScore, instructions, status);
 
     const id = Number(info.lastInsertRowid);
     logActivity('teacher', 'teacher', 'إنشاء اختبار جديد', `${title} (${status === 'published' ? 'منشور' : 'مسودة'})`);

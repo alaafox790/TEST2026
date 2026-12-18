@@ -110,6 +110,7 @@ export function ExamsManager() {
     setError(null);
     setMessage(null);
     try {
+      const selectedClass = classes.find((c) => c.id === classId);
       if (selectedExam) {
         await apiRequest(`/api/teacher/exams/${selectedExam.id}`, {
           method: 'PUT',
@@ -137,6 +138,7 @@ export function ExamsManager() {
             subject,
             gradeLevel,
             classId,
+            className: selectedClass?.name,
             startAt,
             endAt,
             durationMinutes,
@@ -377,11 +379,15 @@ export function ExamsManager() {
                 }}
                 className="w-full px-3 py-2 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-sm"
               >
-                {classes.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+                {classes.length === 0 ? (
+                  <option value={0}>أضف فصلاً من تبويب «الطلاب والأكواد» أولاً</option>
+                ) : (
+                  classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 

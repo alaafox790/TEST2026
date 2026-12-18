@@ -115,9 +115,26 @@ export function StudentsCodesManager({ platformName }: { platformName: string })
     }
   };
 
+  const [studentFeedback, setStudentFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
   const handleAddStudent = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setMessage(null);
+    setStudentFeedback(null);
+    if (!newStudentName.trim()) {
+      const text = 'يرجى إدخال اسم الطالب.';
+      setError(text);
+      setStudentFeedback({ type: 'error', text });
+      return;
+    }
+    const selectedClass = classes.find((c) => c.id === newStudentClassId);
+    if (!selectedClass) {
+      const text = 'يرجى إضافة أو اختيار فصل دراسي أولاً من صندوق «إضافة فصل دراسي».';
+      setError(text);
+      setStudentFeedback({ type: 'error', text });
+      return;
+    }
     try {
       await apiRequest('/api/teacher/students', {
         method: 'POST',
@@ -125,15 +142,20 @@ export function StudentsCodesManager({ platformName }: { platformName: string })
         body: JSON.stringify({
           fullName: newStudentName,
           studentNumber: newStudentNumber,
-          classId: newStudentClassId,
+          classId: selectedClass.id,
+          className: selectedClass.name,
+          gradeLevel: selectedClass.grade_level,
         }),
       });
       setNewStudentName('');
       setNewStudentNumber('');
       setMessage('تمت إضافة الطالب بنجاح.');
+      setStudentFeedback({ type: 'success', text: 'تمت إضافة الطالب بنجاح.' });
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر إضافة الطالب.');
+      const text = err instanceof Error ? err.message : 'تعذر إضافة الطالب.';
+      setError(text);
+      setStudentFeedback({ type: 'error', text });
     }
   };
 
@@ -403,16 +425,34 @@ export function StudentsCodesManager({ platformName }: { platformName: string })
               />
               <select
                 value={newStudentClassId}
-                onChange={(e) => setNewStudentClassId(Number(e.target.value))}
+                onChange={(e) => {
+                  setNewStudentClassId(Number(e.target.value));
+                  setStudentFeedback(null);
+                }}
                 className="w-full px-2.5 py-2 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-xs"
               >
-                {classes.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+                {classes.length === 0 ? (
+                  <option value={0}>أضف فصلاً دراسياً أولاً</option>
+                ) : (
+                  classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
+            {studentFeedback && (
+              <div
+                className={`p-2.5 rounded-lg border text-xs font-medium ${
+                  studentFeedback.type === 'success'
+                    ? 'bg-emerald-50 border-emerald-200 text-[#0F6B4E]'
+                    : 'bg-red-50 border-red-200 text-red-700'
+                }`}
+              >
+                {studentFeedback.text}
+              </div>
+            )}
             <div className="flex items-center gap-2">
               <button
                 type="submit"
