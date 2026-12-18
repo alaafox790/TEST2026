@@ -248,6 +248,17 @@ export function StudentsCodesManager({ platformName }: { platformName: string })
     }
   };
 
+  const handleDeleteClass = async (id: number) => {
+    setError(null);
+    try {
+      await apiRequest(`/api/teacher/classes/${id}`, { method: 'DELETE', authMode: 'teacher' });
+      setMessage('تم حذف الفصل الدراسي بنجاح.');
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر حذف الفصل الدراسي.');
+    }
+  };
+
   return (
     <div className="space-y-8">
       <div className="no-print flex flex-wrap items-center justify-between gap-4">
@@ -315,6 +326,23 @@ export function StudentsCodesManager({ platformName }: { platformName: string })
           >
             إضافة الفصل
           </button>
+          {classes.length > 0 && (
+            <div className="pt-2 border-t border-[#E5E0D5] space-y-1.5 max-h-28 overflow-y-auto">
+              {classes.map((c) => (
+                <div key={c.id} className="flex items-center justify-between text-xs text-[#52605A] bg-[#FAF8F4] px-2.5 py-1.5 rounded-lg">
+                  <span className="truncate">{c.name} ({c.student_count ?? 0})</span>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteClass(c.id)}
+                    className="p-1 text-[#52605A] hover:text-red-600 shrink-0"
+                    title="حذف الفصل"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </form>
 
         {/* Student Manual + Excel Import */}

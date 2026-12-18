@@ -257,12 +257,19 @@ export function ExamsManager() {
   };
 
   const handleDeleteExam = async (examId: number) => {
-    await apiRequest(`/api/teacher/exams/${examId}`, { method: 'DELETE', authMode: 'teacher' });
-    if (selectedExam?.id === examId) {
-      setSelectedExam(null);
-      setShowForm(false);
+    setError(null);
+    setMessage(null);
+    try {
+      await apiRequest(`/api/teacher/exams/${examId}`, { method: 'DELETE', authMode: 'teacher' });
+      if (selectedExam?.id === examId) {
+        setSelectedExam(null);
+        setShowForm(false);
+      }
+      setMessage('تم حذف الاختبار بنجاح.');
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر حذف الاختبار.');
     }
-    await loadData();
   };
 
   return (

@@ -239,6 +239,9 @@ function normalizeNumericAccessCodes() {
 export function seedDemoData() {
   ensureDefaultSettings();
   normalizeNumericAccessCodes();
+  if (process.env.SEED_DEMO_DATA !== 'true') {
+    return;
+  }
   const examCountRow = db.prepare('SELECT COUNT(*) as count FROM exams').get() as { count: number };
   const classCountRow = db.prepare('SELECT COUNT(*) as count FROM classes').get() as { count: number };
   const seededRow = db.prepare("SELECT id FROM activity_logs WHERE actor_id = 'seed' LIMIT 1").get();

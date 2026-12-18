@@ -415,9 +415,14 @@ app.post('/api/teacher/classes', requireTeacher, (req, res) => {
 });
 
 app.delete('/api/teacher/classes/:id', requireTeacher, (req, res) => {
-  const id = Number(req.params.id);
-  db.prepare('DELETE FROM classes WHERE id = ?').run(id);
-  res.json({ ok: true });
+  try {
+    const id = Number(req.params.id);
+    db.prepare('DELETE FROM classes WHERE id = ?').run(id);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Delete class error:', err);
+    res.status(500).json({ error: 'تعذر حذف الفصل الدراسي.' });
+  }
 });
 
 app.get('/api/teacher/students', requireTeacher, (_req, res) => {
@@ -496,9 +501,14 @@ app.post('/api/teacher/students/import', requireTeacher, (req, res) => {
 });
 
 app.delete('/api/teacher/students/:id', requireTeacher, (req, res) => {
-  const id = Number(req.params.id);
-  db.prepare('DELETE FROM students WHERE id = ?').run(id);
-  res.json({ ok: true });
+  try {
+    const id = Number(req.params.id);
+    db.prepare('DELETE FROM students WHERE id = ?').run(id);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Delete student error:', err);
+    res.status(500).json({ error: 'تعذر حذف الطالب.' });
+  }
 });
 
 app.get('/api/teacher/codes', requireTeacher, (_req, res) => {
@@ -732,9 +742,14 @@ app.put('/api/teacher/exams/:id', requireTeacher, (req, res) => {
 });
 
 app.delete('/api/teacher/exams/:id', requireTeacher, (req, res) => {
-  const id = Number(req.params.id);
-  db.prepare('DELETE FROM exams WHERE id = ?').run(id);
-  res.json({ ok: true });
+  try {
+    const id = Number(req.params.id);
+    db.prepare('DELETE FROM exams WHERE id = ?').run(id);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Delete exam error:', err);
+    res.status(500).json({ error: 'تعذر حذف الاختبار.' });
+  }
 });
 
 app.post('/api/teacher/exams/:id/pages', requireTeacher, upload.array('files', 20), (req, res) => {
