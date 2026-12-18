@@ -3,8 +3,22 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-export const UPLOADS_DIR = path.resolve(process.cwd(), 'uploads');
+const IS_VERCEL = process.env.VERCEL === '1' || process.env.VERCEL === 'true';
+function resolveWritableBase(): string {
+  if (IS_VERCEL) {
+    return '/tmp/paperpen';
+  }
+  try {
+    fs.accessSync(process.cwd(), fs.constants.W_OK);
+    return process.cwd();
+  } catch {
+    return '/tmp/paperpen';
+  }
+}
+
+const WRITABLE_BASE = resolveWritableBase();
+export const DATA_DIR = path.resolve(WRITABLE_BASE, 'data');
+export const UPLOADS_DIR = path.resolve(WRITABLE_BASE, 'uploads');
 const ASSETS_IMAGES_DIR = path.resolve(process.cwd(), 'src', 'assets', 'images');
 
 if (!fs.existsSync(DATA_DIR)) {

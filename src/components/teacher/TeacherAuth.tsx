@@ -26,8 +26,9 @@ export function TeacherAuth({
       .then((res) => {
         setNeedsSetup(res.needsSetup);
       })
-      .catch(() => {
+      .catch((err) => {
         setNeedsSetup(false);
+        setError(err instanceof Error ? err.message : 'تعذر الاتصال بخادم المنصة.');
       })
       .finally(() => setLoadingStatus(false));
   }, []);

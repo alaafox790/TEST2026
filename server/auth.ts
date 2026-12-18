@@ -2,12 +2,28 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Request, Response, NextFunction } from 'express';
-import { db, UPLOADS_DIR } from './db.ts';
+import { DATA_DIR, db, UPLOADS_DIR } from './db.ts';
 
-const SESSION_SECRET =
-  process.env.TEACHER_SESSION_SECRET && process.env.TEACHER_SESSION_SECRET.trim().length >= 16
-    ? process.env.TEACHER_SESSION_SECRET.trim()
-    : crypto.randomBytes(32).toString('hex');
+function resolveSessionSecret(): string {
+  const envSecret = process.env.TEACHER_SESSION_SECRET?.trim();
+  if (envSecret && envSecret.length >= 16) {
+    return envSecret;
+  }
+  const secretPath = path.join(DATA_DIR, '.session-secret');
+  try {
+    if (fs.existsSync(secretPath)) {
+      const existing = fs.readFileSync(secretPath, 'utf8').trim();
+      if (existing.length >= 32) return existing;
+    }
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(secretPath, generated, { mode: 0o600 });
+    return generated;
+  } catch {
+    return crypto.randomBytes(32).toString('hex');
+  }
+}
+
+const SESSION_SECRET = resolveSessionSecret();
 
 export interface TeacherTokenPayload {
   role: 'teacher';
