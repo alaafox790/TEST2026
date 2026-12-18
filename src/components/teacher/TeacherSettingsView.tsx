@@ -149,13 +149,14 @@ export function TeacherSettingsView({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#18221E] mb-1.5">تغيير كلمة المرور (اختياري)</label>
+            <label className="block text-xs font-semibold text-[#18221E] mb-1.5">تغيير كود دخول المعلم (اختياري)</label>
             <input
               type="password"
+              dir="ltr"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="اتركه فارغًا للإبقاء على الحالية"
-              className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-sm"
+              placeholder="اتركه فارغًا للإبقاء على الكود الحالي"
+              className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-sm text-right"
             />
           </div>
         </div>

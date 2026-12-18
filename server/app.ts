@@ -121,10 +121,15 @@ app.get('/api/public/settings', (_req, res) => {
 // ============================================================================
 // Teacher Authentication
 // ============================================================================
+function safeComparePasscode(input: string, expected: string): boolean {
+  const inputDigest = crypto.createHash('sha256').update(input).digest();
+  const expectedDigest = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(inputDigest, expectedDigest);
+}
+
 app.get('/api/teacher/auth-status', (req, res) => {
-  const envUser = process.env.TEACHER_USERNAME?.trim();
-  const envPass = process.env.TEACHER_PASSWORD?.trim();
-  const envConfigured = Boolean(envUser && envPass);
+  const envCode = process.env.TEACHER_ACCESS_CODE?.trim();
+  const envConfigured = Boolean(envCode);
   const teacherCount = (db.prepare('SELECT COUNT(*) as c FROM teachers').get() as { c: number }).c;
   const needsSetup = !envConfigured && teacherCount === 0;
 
@@ -139,9 +144,12 @@ app.get('/api/teacher/auth-status', (req, res) => {
       const row = db
         .prepare('SELECT id, username, full_name FROM teachers WHERE id = ?')
         .get(payload.teacherId) as { id: number; username: string; full_name: string } | undefined;
+      const settings = db.prepare('SELECT teacher_display_name FROM platform_settings WHERE id = 1').get() as
+        | { teacher_display_name: string }
+        | undefined;
       teacher = row
         ? { id: row.id, username: row.username, fullName: row.full_name }
-        : { id: 0, username: payload.username, fullName: 'المعلم' };
+        : { id: 0, username: payload.username, fullName: settings?.teacher_display_name ?? 'المعلم' };
     }
   }
 
@@ -150,90 +158,91 @@ app.get('/api/teacher/auth-status', (req, res) => {
 
 app.post('/api/teacher/setup', (req, res) => {
   try {
-    const envUser = process.env.TEACHER_USERNAME?.trim();
-    const envPass = process.env.TEACHER_PASSWORD?.trim();
-    if (envUser && envPass) {
-      res.status(409).json({ error: 'بيانات المعلم مضبوطة بالفعل عبر متغيرات البيئة.' });
+    const envCode = process.env.TEACHER_ACCESS_CODE?.trim();
+    if (envCode) {
+      res.status(409).json({ error: 'كود المعلم مضبوط بالفعل عبر متغيرات البيئة.' });
       return;
     }
     const teacherCount = (db.prepare('SELECT COUNT(*) as c FROM teachers').get() as { c: number }).c;
     if (teacherCount > 0) {
-      res.status(409).json({ error: 'تم إعداد حساب المعلم مسبقًا، يرجى تسجيل الدخول.' });
+      res.status(409).json({ error: 'تم تعيين كود المعلم مسبقًا، يرجى إدخال الكود للدخول.' });
       return;
     }
 
-    const username = String(req.body?.username ?? '').trim();
-    const password = String(req.body?.password ?? '');
-    const fullName = String(req.body?.fullName ?? '').trim() || 'معلم المادة';
+    const code = String(req.body?.code ?? req.body?.password ?? '').trim();
+    const settings = db.prepare('SELECT teacher_display_name FROM platform_settings WHERE id = 1').get() as
+      | { teacher_display_name: string }
+      | undefined;
+    const fullName = String(req.body?.fullName ?? '').trim() || settings?.teacher_display_name || 'المعلم';
+    const username = 'teacher';
 
-    if (username.length < 3 || password.length < 4) {
-      res.status(400).json({ error: 'يجب أن يكون اسم المستخدم 3 أحرف على الأقل وكلمة المرور 4 أحرف على الأقل.' });
+    if (code.length < 4) {
+      res.status(400).json({ error: 'يجب أن يكون كود دخول المعلم 4 أحرف أو أرقام على الأقل.' });
       return;
     }
 
-    const passwordHash = hashPassword(password);
+    const passwordHash = hashPassword(code);
     const info = db
       .prepare('INSERT INTO teachers (username, password_hash, full_name) VALUES (?, ?, ?)')
       .run(username, passwordHash, fullName);
     const teacherId = Number(info.lastInsertRowid);
 
-    db.prepare('UPDATE platform_settings SET teacher_display_name = ? WHERE id = 1').run(fullName);
-    logActivity('teacher', username, 'إعداد حساب المعلم الأولي', `تم إنشاء حساب المعلم ${fullName}`);
+    logActivity('teacher', username, 'تعيين كود المعلم الأولي', 'تم تأمين لوحة تحكم المعلم بكود دخول خاص.');
 
     const token = signSessionToken({ role: 'teacher', teacherId, username });
     res.json({ token, teacher: { id: teacherId, username, fullName } });
   } catch (err) {
     console.error('Teacher setup error:', err);
-    res.status(500).json({ error: 'تعذر إنشاء حساب المعلم.' });
+    res.status(500).json({ error: 'تعذر حفظ كود المعلم.' });
   }
 });
 
 app.post('/api/teacher/login', (req, res) => {
   try {
-    const username = String(req.body?.username ?? '').trim();
-    const password = String(req.body?.password ?? '');
-    if (!username || !password) {
-      res.status(400).json({ error: 'يرجى إدخال اسم المستخدم وكلمة المرور.' });
+    const code = String(req.body?.code ?? req.body?.password ?? '').trim();
+    if (!code) {
+      res.status(400).json({ error: 'يرجى إدخال كود دخول المعلم.' });
       return;
     }
 
-    const envUser = process.env.TEACHER_USERNAME?.trim();
-    const envPass = process.env.TEACHER_PASSWORD?.trim();
+    const envCode = process.env.TEACHER_ACCESS_CODE?.trim();
+    const settings = db.prepare('SELECT teacher_display_name FROM platform_settings WHERE id = 1').get() as
+      | { teacher_display_name: string }
+      | undefined;
 
-    if (envUser && envPass) {
-      if (
-        username.toLowerCase() === envUser.toLowerCase() &&
-        (password === envPass || password.trim() === envPass)
-      ) {
-        const settings = db.prepare('SELECT teacher_display_name FROM platform_settings WHERE id = 1').get() as
-          | { teacher_display_name: string }
-          | undefined;
-        const token = signSessionToken({ role: 'teacher', teacherId: 0, username: envUser });
-        logActivity('teacher', envUser, 'تسجيل دخول المعلم', 'دخول ناجح إلى لوحة التحكم');
+    if (envCode) {
+      if (safeComparePasscode(code, envCode)) {
+        const token = signSessionToken({ role: 'teacher', teacherId: 0, username: 'teacher' });
+        logActivity('teacher', 'teacher', 'تسجيل دخول المعلم', 'دخول ناجح إلى لوحة التحكم');
         res.json({
           token,
-          teacher: { id: 0, username: envUser, fullName: settings?.teacher_display_name ?? envUser },
+          teacher: { id: 0, username: 'teacher', fullName: settings?.teacher_display_name ?? 'المعلم' },
         });
         return;
       }
-      res.status(401).json({ error: 'اسم المستخدم أو كلمة المرور غير صحيحة.' });
+      res.status(401).json({ error: 'كود دخول المعلم غير صحيح.' });
       return;
     }
 
-    const row = db
-      .prepare('SELECT id, username, password_hash, full_name FROM teachers WHERE LOWER(username) = LOWER(?)')
-      .get(username) as { id: number; username: string; password_hash: string; full_name: string } | undefined;
+    const rows = db
+      .prepare('SELECT id, username, password_hash, full_name FROM teachers ORDER BY id ASC')
+      .all() as { id: number; username: string; password_hash: string; full_name: string }[];
 
-    if (!row || (!verifyPassword(password, row.password_hash) && !verifyPassword(password.trim(), row.password_hash))) {
-      res.status(401).json({ error: 'اسم المستخدم أو كلمة المرور غير صحيحة.' });
+    const matched = rows.find((r) => verifyPassword(code, r.password_hash));
+    if (!matched) {
+      res.status(401).json({ error: 'كود دخول المعلم غير صحيح.' });
       return;
     }
 
-    const token = signSessionToken({ role: 'teacher', teacherId: row.id, username: row.username });
-    logActivity('teacher', row.username, 'تسجيل دخول المعلم', 'دخول ناجح إلى لوحة التحكم');
+    const token = signSessionToken({ role: 'teacher', teacherId: matched.id, username: matched.username });
+    logActivity('teacher', matched.username, 'تسجيل دخول المعلم', 'دخول ناجح إلى لوحة التحكم');
     res.json({
       token,
-      teacher: { id: row.id, username: row.username, fullName: row.full_name },
+      teacher: {
+        id: matched.id,
+        username: matched.username,
+        fullName: settings?.teacher_display_name ?? matched.full_name,
+      },
     });
   } catch (err) {
     console.error('Teacher login error:', err);

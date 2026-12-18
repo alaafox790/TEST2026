@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Eye, EyeOff, KeyRound, Lock, ShieldCheck, User } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, KeyRound, Lock, ShieldCheck } from 'lucide-react';
 import { apiRequest, setTeacherToken } from '../../lib/api.ts';
 import type { TeacherProfile } from '../../types.ts';
 
@@ -14,10 +14,8 @@ export function TeacherAuth({
 }) {
   const [loadingStatus, setLoadingStatus] = useState(true);
   const [needsSetup, setNeedsSetup] = useState(false);
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [fullName, setFullName] = useState('');
+  const [code, setCode] = useState('');
+  const [showCode, setShowCode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,28 +31,48 @@ export function TeacherAuth({
       .finally(() => setLoadingStatus(false));
   }, []);
 
+  // Automatically unlock as soon as the teacher enters the valid access code
+  useEffect(() => {
+    if (loadingStatus || needsSetup || submitting) return;
+    const trimmed = code.trim();
+    if (trimmed.length < 4) return;
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await apiRequest<{ token: string; teacher: TeacherProfile }>('/api/teacher/login', {
+          method: 'POST',
+          body: JSON.stringify({ code: trimmed }),
+        });
+        if (!cancelled) {
+          setTeacherToken(res.token);
+          onAuthenticated(res.teacher);
+        }
+      } catch {
+        // Keep silent while typing; errors are shown on explicit form submit
+      }
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [code, loadingStatus, needsSetup, submitting, onAuthenticated]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
-      if (needsSetup) {
-        const res = await apiRequest<{ token: string; teacher: TeacherProfile }>('/api/teacher/setup', {
-          method: 'POST',
-          body: JSON.stringify({ username, password, fullName }),
-        });
-        setTeacherToken(res.token);
-        onAuthenticated(res.teacher);
-      } else {
-        const res = await apiRequest<{ token: string; teacher: TeacherProfile }>('/api/teacher/login', {
-          method: 'POST',
-          body: JSON.stringify({ username, password }),
-        });
-        setTeacherToken(res.token);
-        onAuthenticated(res.teacher);
-      }
+      const endpoint = needsSetup ? '/api/teacher/setup' : '/api/teacher/login';
+      const res = await apiRequest<{ token: string; teacher: TeacherProfile }>(endpoint, {
+        method: 'POST',
+        body: JSON.stringify({ code: code.trim() }),
+      });
+      setTeacherToken(res.token);
+      onAuthenticated(res.teacher);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر تسجيل الدخول.');
+      setError(err instanceof Error ? err.message : 'تعذر التحقق من كود المعلم.');
     } finally {
       setSubmitting(false);
     }
@@ -79,7 +97,7 @@ export function TeacherAuth({
             </div>
             <div>
               <h1 className="text-xl font-bold text-[#18221E]">
-                {needsSetup ? 'إعداد حساب المعلم الأولي' : 'تسجيل دخول المعلم'}
+                {needsSetup ? 'تعيين كود دخول المعلم' : 'دخول المعلم'}
               </h1>
               <p className="text-xs text-[#52605A] mt-0.5">{platformName}</p>
             </div>
@@ -91,68 +109,42 @@ export function TeacherAuth({
             <form onSubmit={handleSubmit} className="space-y-4">
               {needsSetup && (
                 <div className="p-3.5 rounded-xl bg-[#F3EFE6] border border-[#E5E0D5] text-xs text-[#18221E] leading-relaxed">
-                  مرحبًا بك! لم يتم تعيين بيانات دخول المعلم بعد. أنشئ اسم المستخدم وكلمة المرور الآن لحماية لوحة التحكم.
-                </div>
-              )}
-
-              {needsSetup && (
-                <div>
-                  <label className="block text-xs font-semibold text-[#18221E] mb-1.5">الاسم الكامل للمعلم</label>
-                  <input
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="مثال: أ. سارة المنصور"
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-sm focus:outline-none focus:border-[#0F6B4E]"
-                  />
+                  أدخل كود المعلم الخاص بك لتفعيله لأول مرة وحماية لوحة التحكم.
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-[#18221E] mb-1.5">اسم المستخدم</label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-[#52605A] absolute right-3.5 top-3" />
-                  <input
-                    type="text"
-                    required
-                    dir="ltr"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    autoComplete="username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="أدخل اسم المستخدم"
-                    className="w-full pr-10 pl-3.5 py-2.5 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-sm text-right focus:outline-none focus:border-[#0F6B4E]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#18221E] mb-1.5">كلمة المرور</label>
+                <label htmlFor="teacher-access-code" className="block text-xs font-semibold text-[#18221E] mb-1.5">
+                  كود دخول المعلم
+                </label>
                 <div className="relative">
                   <KeyRound className="w-4 h-4 text-[#52605A] absolute right-3.5 top-3" />
                   <input
-                    type={showPassword ? 'text' : 'password'}
+                    id="teacher-access-code"
+                    type={showCode ? 'text' : 'password'}
                     required
+                    autoFocus
                     dir="ltr"
+                    inputMode="numeric"
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
                     autoComplete={needsSetup ? 'new-password' : 'current-password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={needsSetup ? '4 أحرف على الأقل' : 'أدخل كلمة المرور'}
-                    className="w-full pr-10 pl-10 py-2.5 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-sm text-right focus:outline-none focus:border-[#0F6B4E]"
+                    value={code}
+                    onChange={(e) => {
+                      setError(null);
+                      setCode(e.target.value);
+                    }}
+                    placeholder="أدخل كود المعلم"
+                    className="w-full pr-10 pl-10 py-3 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-base font-mono-num text-center tracking-widest focus:outline-none focus:border-[#0F6B4E]"
                   />
                   <button
                     type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                    className="absolute left-3 top-2.5 text-[#52605A] hover:text-[#18221E]"
+                    onClick={() => setShowCode((v) => !v)}
+                    aria-label={showCode ? 'إخفاء الكود' : 'إظهار الكود'}
+                    className="absolute left-3 top-3 text-[#52605A] hover:text-[#18221E]"
                   >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {showCode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
@@ -171,7 +163,7 @@ export function TeacherAuth({
                 {submitting
                   ? 'جارٍ التحقق...'
                   : needsSetup
-                    ? 'حفظ بيانات المعلم والدخول للوحة التحكم'
+                    ? 'حفظ الكود والدخول للوحة التحكم'
                     : 'دخول إلى لوحة تحكم المعلم'}
               </button>
             </form>
