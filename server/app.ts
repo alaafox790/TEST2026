@@ -705,15 +705,22 @@ app.post('/api/teacher/exams', requireTeacher, (req, res) => {
     const title = String(req.body?.title ?? '').trim();
     const subject = String(req.body?.subject ?? '').trim();
     const gradeLevel = String(req.body?.gradeLevel ?? '').trim();
-    const resolvedClassId = resolveOrCreateClassId(req.body?.classId, req.body?.className, gradeLevel);
-    const startAt = String(req.body?.startAt ?? '').trim();
-    const endAt = String(req.body?.endAt ?? '').trim();
+    const resolvedClassId = resolveOrCreateClassId(
+      req.body?.classId,
+      req.body?.className ?? (Number(req.body?.classId || 0) <= 0 ? gradeLevel || 'الفصل العام' : ''),
+      gradeLevel
+    );
+    const now = new Date();
+    const defaultStart = now.toISOString().slice(0, 16);
+    const defaultEnd = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16);
+    const startAt = String(req.body?.startAt ?? '').trim() || defaultStart;
+    const endAt = String(req.body?.endAt ?? '').trim() || defaultEnd;
     const durationMinutes = Math.max(5, Number(req.body?.durationMinutes || 60));
     const totalScore = Math.max(1, Number(req.body?.totalScore || 20));
     const instructions = String(req.body?.instructions ?? '').trim();
-    const status = req.body?.status === 'published' ? 'published' : 'draft';
+    const status = req.body?.status === 'draft' ? 'draft' : 'published';
 
-    if (!title || !subject || !resolvedClassId || !startAt || !endAt) {
+    if (!title || !subject || !resolvedClassId) {
       res.status(400).json({ error: 'يرجى استكمال كافة حقول الاختبار الأساسية واختيار الفصل.' });
       return;
     }
@@ -737,7 +744,9 @@ app.post('/api/teacher/exams', requireTeacher, (req, res) => {
 app.put('/api/teacher/exams/:id', requireTeacher, (req, res) => {
   try {
     const id = Number(req.params.id);
-    const existing = db.prepare('SELECT id FROM exams WHERE id = ?').get(id);
+    const existing = db
+      .prepare('SELECT id, start_at, end_at, status FROM exams WHERE id = ?')
+      .get(id) as { id: number; start_at: string; end_at: string; status: string } | undefined;
     if (!existing) {
       res.status(404).json({ error: 'الاختبار غير موجود.' });
       return;
@@ -746,20 +755,29 @@ app.put('/api/teacher/exams/:id', requireTeacher, (req, res) => {
     const title = String(req.body?.title ?? '').trim();
     const subject = String(req.body?.subject ?? '').trim();
     const gradeLevel = String(req.body?.gradeLevel ?? '').trim();
-    const classId = Number(req.body?.classId);
-    const startAt = String(req.body?.startAt ?? '').trim();
-    const endAt = String(req.body?.endAt ?? '').trim();
+    const resolvedClassId = resolveOrCreateClassId(
+      req.body?.classId,
+      req.body?.className ?? (Number(req.body?.classId || 0) <= 0 ? gradeLevel || 'الفصل العام' : ''),
+      gradeLevel
+    );
+    const startAt = String(req.body?.startAt ?? '').trim() || existing.start_at;
+    const endAt = String(req.body?.endAt ?? '').trim() || existing.end_at;
     const durationMinutes = Math.max(5, Number(req.body?.durationMinutes || 60));
     const totalScore = Math.max(1, Number(req.body?.totalScore || 20));
     const instructions = String(req.body?.instructions ?? '').trim();
-    const status = req.body?.status === 'published' ? 'published' : 'draft';
+    const status = req.body?.status === 'draft' ? 'draft' : 'published';
+
+    if (!title || !subject || !resolvedClassId) {
+      res.status(400).json({ error: 'يرجى استكمال كافة حقول الاختبار الأساسية واختيار الفصل.' });
+      return;
+    }
 
     db.prepare(
       `UPDATE exams
        SET title = ?, subject = ?, grade_level = ?, class_id = ?, start_at = ?, end_at = ?,
            duration_minutes = ?, total_score = ?, instructions = ?, status = ?, updated_at = datetime('now')
        WHERE id = ?`
-    ).run(title, subject, gradeLevel, classId, startAt, endAt, durationMinutes, totalScore, instructions, status, id);
+    ).run(title, subject, gradeLevel || 'عام', resolvedClassId, startAt, endAt, durationMinutes, totalScore, instructions, status, id);
 
     res.json({ ok: true });
   } catch (err) {

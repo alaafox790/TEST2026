@@ -28,12 +28,9 @@ export function ExamsManager() {
   const [subject, setSubject] = useState('');
   const [gradeLevel, setGradeLevel] = useState('');
   const [classId, setClassId] = useState<number>(0);
-  const [startAt, setStartAt] = useState('');
-  const [endAt, setEndAt] = useState('');
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [totalScore, setTotalScore] = useState(20);
   const [instructions, setInstructions] = useState('');
-  const [status, setStatus] = useState<'draft' | 'published'>('published');
 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -74,14 +71,9 @@ export function ExamsManager() {
     const firstClass = classes[0];
     setClassId(firstClass?.id || 0);
     setGradeLevel(firstClass?.grade_level || '');
-    const now = new Date();
-    const later = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
-    setStartAt(now.toISOString().slice(0, 16));
-    setEndAt(later.toISOString().slice(0, 16));
     setDurationMinutes(60);
     setTotalScore(20);
     setInstructions('حل جميع الأسئلة على ورقة خارجية واضحة، ثم صور الإجابة وارفعها عبر الموقع.');
-    setStatus('published');
     setShowForm(true);
     setError(null);
     setMessage(null);
@@ -93,12 +85,9 @@ export function ExamsManager() {
     setSubject(exam.subject);
     setGradeLevel(exam.grade_level);
     setClassId(exam.class_id);
-    setStartAt(exam.start_at.slice(0, 16));
-    setEndAt(exam.end_at.slice(0, 16));
     setDurationMinutes(exam.duration_minutes);
     setTotalScore(exam.total_score);
     setInstructions(exam.instructions);
-    setStatus(exam.status);
     setShowForm(true);
     setError(null);
     setMessage(null);
@@ -111,6 +100,7 @@ export function ExamsManager() {
     setMessage(null);
     try {
       const selectedClass = classes.find((c) => c.id === classId);
+      const fallbackClassName = selectedClass?.name || (classes.length === 0 ? gradeLevel.trim() || 'الفصل العام' : undefined);
       if (selectedExam) {
         await apiRequest(`/api/teacher/exams/${selectedExam.id}`, {
           method: 'PUT',
@@ -120,12 +110,11 @@ export function ExamsManager() {
             subject,
             gradeLevel,
             classId,
-            startAt,
-            endAt,
+            className: fallbackClassName,
             durationMinutes,
             totalScore,
             instructions,
-            status,
+            status: 'published',
           }),
         });
         setMessage('تم تحديث بيانات الاختبار بنجاح.');
@@ -138,13 +127,11 @@ export function ExamsManager() {
             subject,
             gradeLevel,
             classId,
-            className: selectedClass?.name,
-            startAt,
-            endAt,
+            className: fallbackClassName,
             durationMinutes,
             totalScore,
             instructions,
-            status,
+            status: 'published',
           }),
         });
         const list = await apiRequest<{ exams: ExamRecord[] }>('/api/teacher/exams', { authMode: 'teacher' });
@@ -424,40 +411,6 @@ export function ExamsManager() {
                   className="w-full px-3 py-2 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-sm font-mono-num"
                 />
               </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[#18221E] mb-1">بداية الاختبار</label>
-              <input
-                type="datetime-local"
-                required
-                value={startAt}
-                onChange={(e) => setStartAt(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-sm font-mono-num"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[#18221E] mb-1">نهاية الاختبار</label>
-              <input
-                type="datetime-local"
-                required
-                value={endAt}
-                onChange={(e) => setEndAt(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-sm font-mono-num"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[#18221E] mb-1">حالة النشر</label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as 'draft' | 'published')}
-                className="w-full px-3 py-2 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-sm"
-              >
-                <option value="published">منشور للطلاب</option>
-                <option value="draft">مسودة</option>
-              </select>
             </div>
 
             <div className="md:col-span-2 lg:col-span-3">
