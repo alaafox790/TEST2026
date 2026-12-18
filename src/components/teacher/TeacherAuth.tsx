@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, KeyRound, Lock, ShieldCheck, User } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, KeyRound, Lock, ShieldCheck, User } from 'lucide-react';
 import { apiRequest, setTeacherToken } from '../../lib/api.ts';
 import type { TeacherProfile } from '../../types.ts';
 
@@ -16,6 +16,7 @@ export function TeacherAuth({
   const [needsSetup, setNeedsSetup] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -114,11 +115,15 @@ export function TeacherAuth({
                   <input
                     type="text"
                     required
+                    dir="ltr"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     autoComplete="username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="أدخل اسم المستخدم"
-                    className="w-full pr-10 pl-3.5 py-2.5 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-sm focus:outline-none focus:border-[#0F6B4E]"
+                    className="w-full pr-10 pl-3.5 py-2.5 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-sm text-right focus:outline-none focus:border-[#0F6B4E]"
                   />
                 </div>
               </div>
@@ -128,14 +133,26 @@ export function TeacherAuth({
                 <div className="relative">
                   <KeyRound className="w-4 h-4 text-[#52605A] absolute right-3.5 top-3" />
                   <input
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     required
+                    dir="ltr"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     autoComplete={needsSetup ? 'new-password' : 'current-password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder={needsSetup ? '6 أحرف على الأقل' : 'أدخل كلمة المرور'}
-                    className="w-full pr-10 pl-3.5 py-2.5 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-sm focus:outline-none focus:border-[#0F6B4E]"
+                    placeholder={needsSetup ? '4 أحرف على الأقل' : 'أدخل كلمة المرور'}
+                    className="w-full pr-10 pl-10 py-2.5 rounded-lg border border-[#E5E0D5] bg-[#FAF8F4] text-sm text-right focus:outline-none focus:border-[#0F6B4E]"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                    className="absolute left-3 top-2.5 text-[#52605A] hover:text-[#18221E]"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
 

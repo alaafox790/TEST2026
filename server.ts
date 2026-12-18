@@ -167,8 +167,8 @@ app.post('/api/teacher/setup', (req, res) => {
     const password = String(req.body?.password ?? '');
     const fullName = String(req.body?.fullName ?? '').trim() || 'معلم المادة';
 
-    if (username.length < 3 || password.length < 6) {
-      res.status(400).json({ error: 'يجب أن يكون اسم المستخدم 3 أحرف على الأقل وكلمة المرور 6 أحرف على الأقل.' });
+    if (username.length < 3 || password.length < 4) {
+      res.status(400).json({ error: 'يجب أن يكون اسم المستخدم 3 أحرف على الأقل وكلمة المرور 4 أحرف على الأقل.' });
       return;
     }
 
@@ -202,7 +202,10 @@ app.post('/api/teacher/login', (req, res) => {
     const envPass = process.env.TEACHER_PASSWORD?.trim();
 
     if (envUser && envPass) {
-      if (username === envUser && password === envPass) {
+      if (
+        username.toLowerCase() === envUser.toLowerCase() &&
+        (password === envPass || password.trim() === envPass)
+      ) {
         const settings = db.prepare('SELECT teacher_display_name FROM platform_settings WHERE id = 1').get() as
           | { teacher_display_name: string }
           | undefined;
@@ -214,16 +217,15 @@ app.post('/api/teacher/login', (req, res) => {
         });
         return;
       }
-      // If env configured, reject mismatch unless matching DB fallback? Rule: env overrides fallback.
       res.status(401).json({ error: 'اسم المستخدم أو كلمة المرور غير صحيحة.' });
       return;
     }
 
     const row = db
-      .prepare('SELECT id, username, password_hash, full_name FROM teachers WHERE username = ?')
+      .prepare('SELECT id, username, password_hash, full_name FROM teachers WHERE LOWER(username) = LOWER(?)')
       .get(username) as { id: number; username: string; password_hash: string; full_name: string } | undefined;
 
-    if (!row || !verifyPassword(password, row.password_hash)) {
+    if (!row || (!verifyPassword(password, row.password_hash) && !verifyPassword(password.trim(), row.password_hash))) {
       res.status(401).json({ error: 'اسم المستخدم أو كلمة المرور غير صحيحة.' });
       return;
     }
