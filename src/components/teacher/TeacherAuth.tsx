@@ -5,10 +5,12 @@ import type { TeacherProfile } from '../../types.ts';
 
 export function TeacherAuth({
   platformName,
+  sessionExpired = false,
   onAuthenticated,
   onBack,
 }: {
   platformName: string;
+  sessionExpired?: boolean;
   onAuthenticated: (teacher: TeacherProfile) => void;
   onBack: () => void;
 }) {
@@ -17,7 +19,9 @@ export function TeacherAuth({
   const [code, setCode] = useState('');
   const [showCode, setShowCode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    sessionExpired ? 'انتهت صلاحية الجلسة، يُرجى إعادة إدخال كود المعلم للمتابعة.' : null
+  );
 
   useEffect(() => {
     apiRequest<{ needsSetup: boolean }>('/api/teacher/auth-status')

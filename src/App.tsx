@@ -4,7 +4,7 @@ import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { StudentPortal, type StudentIdentity } from './components/student/StudentPortal.tsx';
 import { TeacherAuth } from './components/teacher/TeacherAuth.tsx';
 import { TeacherDashboard } from './components/teacher/TeacherDashboard.tsx';
-import { apiRequest, setStudentToken } from './lib/api.ts';
+import { apiRequest, setOnTeacherAuthExpired, setStudentToken } from './lib/api.ts';
 import type {
   PlatformSettings,
   StudentExamView,
@@ -29,12 +29,22 @@ export default function App() {
     teacherDisplayName: 'أ. سارة المنصور',
   });
   const [teacher, setTeacher] = useState<TeacherProfile | null>(null);
+  const [teacherSessionExpired, setTeacherSessionExpired] = useState(false);
   const [studentSession, setStudentSession] = useState<StudentSessionState | null>(null);
 
   // Student Code Form
   const [accessCode, setAccessCode] = useState('');
   const [enteringCode, setEnteringCode] = useState(false);
   const [codeError, setCodeError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setOnTeacherAuthExpired(() => {
+      setTeacher(null);
+      setTeacherSessionExpired(true);
+      setRoute('teacher-auth');
+    });
+    return () => setOnTeacherAuthExpired(null);
+  }, []);
 
   useEffect(() => {
     apiRequest<PlatformSettings>('/api/public/settings')
@@ -85,11 +95,16 @@ export default function App() {
       {route === 'teacher-auth' && (
         <TeacherAuth
           platformName={settings.platformName}
+          sessionExpired={teacherSessionExpired}
           onAuthenticated={(profile) => {
+            setTeacherSessionExpired(false);
             setTeacher(profile);
             setRoute('teacher-dashboard');
           }}
-          onBack={() => setRoute('landing')}
+          onBack={() => {
+            setTeacherSessionExpired(false);
+            setRoute('landing');
+          }}
         />
       )}
 
