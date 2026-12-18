@@ -160,6 +160,14 @@ app.get('/api/teacher/auth-status', (req, res) => {
   res.json({ needsSetup, envConfigured, authenticated, teacher });
 });
 
+function normalizeCodeInput(raw: unknown): string {
+  return String(raw ?? '')
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/\s+/g, '')
+    .trim();
+}
+
 app.post('/api/teacher/setup', (req, res) => {
   try {
     const envCode = process.env.TEACHER_ACCESS_CODE?.trim();
@@ -173,7 +181,7 @@ app.post('/api/teacher/setup', (req, res) => {
       return;
     }
 
-    const code = String(req.body?.code ?? req.body?.password ?? '').trim();
+    const code = normalizeCodeInput(req.body?.code ?? req.body?.password);
     const settings = db.prepare('SELECT teacher_display_name FROM platform_settings WHERE id = 1').get() as
       | { teacher_display_name: string }
       | undefined;
@@ -203,7 +211,7 @@ app.post('/api/teacher/setup', (req, res) => {
 
 app.post('/api/teacher/login', (req, res) => {
   try {
-    const code = String(req.body?.code ?? req.body?.password ?? '').trim();
+    const code = normalizeCodeInput(req.body?.code ?? req.body?.password);
     if (!code) {
       res.status(400).json({ error: 'يرجى إدخال كود دخول المعلم.' });
       return;
@@ -1166,7 +1174,7 @@ function buildStudentSessionPayload(studentId: number, activeAccessCodeId: numbe
 
 app.post('/api/student/login', (req, res) => {
   try {
-    const code = String(req.body?.code ?? '').trim().toUpperCase();
+    const code = normalizeCodeInput(req.body?.code).toUpperCase();
     if (!code) {
       res.status(400).json({ error: 'يرجى إدخال كود الاختبار الخاص بك.' });
       return;

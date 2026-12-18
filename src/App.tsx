@@ -55,6 +55,11 @@ export default function App() {
     setCodeError(null);
     setEnteringCode(true);
     try {
+      const normalizedCode = accessCode
+        .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+        .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+        .replace(/\s+/g, '')
+        .trim();
       const res = await apiRequest<{
         token: string;
         activeExamId: number;
@@ -63,7 +68,7 @@ export default function App() {
         notifications: StudentNotification[];
       }>('/api/student/login', {
         method: 'POST',
-        body: JSON.stringify({ code: accessCode.trim() }),
+        body: JSON.stringify({ code: normalizedCode }),
       });
       setStudentToken(res.token);
       setStudentSession({
