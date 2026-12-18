@@ -1,0 +1,6 @@
+{
+  "name": "منصة ورقة وقلم للاختبارات",
+  "description": "منصة تعليمية عربية لإدارة الاختبارات بالصور والإجابة الورقية والتصحيح الإلكتروني وإصدار النتائج.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,45 @@
+{
+  "entities": {
+    "TeacherBackupSnapshot": {
+      "title": "TeacherBackupSnapshot",
+      "description": "Cloud backup metadata snapshot synced by a verified teacher via Google Sign-In.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "platformName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "examsCount": {
+          "type": "integer"
+        },
+        "studentsCount": {
+          "type": "integer"
+        },
+        "gradedCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "platformName", "examsCount", "studentsCount", "gradedCount", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/teacherBackups/{backupId}": {
+      "schema": { "$ref": "#/entities/TeacherBackupSnapshot" },
+      "description": "Per-teacher cloud backup metadata snapshots isolated by verified ownerUid."
+    }
+  }
+}

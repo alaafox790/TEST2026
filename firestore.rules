@@ -1,0 +1,93 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidTeacherBackup(data) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'platformName',
+          'examsCount',
+          'studentsCount',
+          'gradedCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'platformName',
+          'examsCount',
+          'studentsCount',
+          'gradedCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.platformName is string
+        && data.platformName.size() >= 1
+        && data.platformName.size() <= 120
+        && data.examsCount is int
+        && data.examsCount >= 0
+        && data.studentsCount is int
+        && data.studentsCount >= 0
+        && data.gradedCount is int
+        && data.gradedCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /teacherBackups/{backupId} {
+      allow get: if isSignedIn()
+        && isValidId(backupId)
+        && (backupId == ('teacher_' + request.auth.uid)
+            || (resource != null && existing().ownerUid == request.auth.uid));
+
+      allow list: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isValidId(backupId)
+        && isValidTeacherBackup(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(backupId)
+        && existing().ownerUid == request.auth.uid
+        && isValidTeacherBackup(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'platformName',
+          'examsCount',
+          'studentsCount',
+          'gradedCount',
+          'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn()
+        && isValidId(backupId)
+        && existing().ownerUid == request.auth.uid;
+    }
+  }
+}
