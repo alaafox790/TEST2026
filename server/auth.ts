@@ -4,16 +4,22 @@ import path from 'node:path';
 import type { Request, Response, NextFunction } from 'express';
 import { db, UPLOADS_DIR } from './db.ts';
 
-function resolveSessionSecret(): string {
+let cachedDbSecret: string | null = null;
+
+function getSessionSecret(): string {
   const envSecret = process.env.TEACHER_SESSION_SECRET?.trim();
   if (envSecret && envSecret.length >= 16) {
     return envSecret;
+  }
+  if (cachedDbSecret) {
+    return cachedDbSecret;
   }
   try {
     const row = db.prepare("SELECT value FROM app_config WHERE key = 'session_secret'").get() as
       | { value: string }
       | undefined;
     if (row && row.value.length >= 32) {
+      cachedDbSecret = row.value;
       return row.value;
     }
     const generated = crypto.randomBytes(32).toString('hex');
@@ -21,13 +27,13 @@ function resolveSessionSecret(): string {
     const saved = db.prepare("SELECT value FROM app_config WHERE key = 'session_secret'").get() as
       | { value: string }
       | undefined;
-    return saved?.value || generated;
+    cachedDbSecret = saved?.value || generated;
+    return cachedDbSecret;
   } catch {
-    return crypto.randomBytes(32).toString('hex');
+    cachedDbSecret = crypto.randomBytes(32).toString('hex');
+    return cachedDbSecret;
   }
 }
-
-const SESSION_SECRET = resolveSessionSecret();
 
 export interface TeacherTokenPayload {
   role: 'teacher';
@@ -76,7 +82,7 @@ export function signSessionToken(payload: Omit<TeacherTokenPayload, 'exp'> | Omi
     exp: Date.now() + 12 * 60 * 60 * 1000, // 12 hours
   } as SessionPayload;
   const encoded = Buffer.from(JSON.stringify(fullPayload), 'utf8').toString('base64url');
-  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(encoded).digest('base64url');
+  const sig = crypto.createHmac('sha256', getSessionSecret()).update(encoded).digest('base64url');
   return `${encoded}.${sig}`;
 }
 
@@ -85,7 +91,7 @@ export function verifySessionToken(token: string): SessionPayload | null {
   if (parts.length !== 2) return null;
   const [encoded, sig] = parts;
   if (!encoded || !sig) return null;
-  const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(encoded).digest('base64url');
+  const expectedSig = crypto.createHmac('sha256', getSessionSecret()).update(encoded).digest('base64url');
   const sigBuf = Buffer.from(sig);
   const expectedBuf = Buffer.from(expectedSig);
   if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
